@@ -440,6 +440,7 @@
         if (soil.accumulation_note && !/^no data/i.test(soil.accumulation_note)) parts.push(el('p', {}, el('strong', {text: t('res.repeat')}), F(soil, 'accumulation_note')));
         if (soil.effects_on_trees_and_following_crops && !/^no .*found/i.test(soil.effects_on_trees_and_following_crops)) parts.push(el('p', {}, el('strong', {text: t('res.effects')}), F(soil, 'effects_on_trees_and_following_crops')));
         if (soil.leaching_water_note) parts.push(el('p', {}, el('strong', {text: t('res.water')}), F(soil, 'leaching_water_note')));
+        parts.push(...waterDetails(soil).filter(Boolean));
         if (soil.restrictions && !/^not found/i.test(soil.restrictions)) parts.push(el('p', {}, el('strong', {text: t('res.restrict')}), F(soil, 'restrictions')));
         parts.push(el('p', {class: 'src'}, `${verName(soil.verification) || soil.verification} · `, cite(soil.source, soil.source_url, soil.doi)));
       }
@@ -469,6 +470,30 @@
   /* Short, consistent badge text; the full class wording is shown when a row is opened. */
   const soilBadge = r => r.badge ? el('span', {class: 'persist role', text: L.field(r, 'badge')})
     : el('span', {class: `persist ${persistClass(r.persistence_class)}`, text: t('persist.' + persistClass(r.persistence_class))});
+  /* Leaching index (GUS) and short-test toxicity to fish, water fleas and algae. */
+  const AQ = [['fish', 'fish_lc50_mg_l'], ['daphnia', 'daphnia_ec50_mg_l'], ['algae', 'algae_ec50_mg_l']];
+  const aqLowest = r => AQ.map(([, k]) => r[k]).filter(v => v && isFinite(parseFloat(v.replace(/^[>~<]\s*/, ''))))
+    .sort((a, b) => parseFloat(a.replace(/^[>~<]\s*/, '')) - parseFloat(b.replace(/^[>~<]\s*/, '')))[0];
+  function waterSummary(r) {
+    if (!r.gus_class && !r.aquatic_class) return null;
+    const gus = r.gus ? ` (${t('soil.gusVal', {v: r.gus})})` : '';
+    const low = r.aquatic_class !== 'unknown' && aqLowest(r);
+    return el('span', {class: 'soil-water'},
+      el('strong', {text: t('soil.leach')}), el('span', {class: `gus ${r.gus_class}`, text: t('gus.' + r.gus_class) + gus}),
+      ' · ', el('strong', {text: t('soil.aq')}), el('span', {class: `aq ${r.aquatic_class}`, text: t('aq.' + r.aquatic_class) + (low ? ` (${t('aq.lowest', {v: low})})` : '')}));
+  }
+  function waterDetails(r) {
+    if (!r.gus_class && !r.aquatic_class) return [];
+    const gus = r.gus ? t('soil.gusVal', {v: r.gus}) + ', ' + t('gus.' + r.gus_class).toLowerCase() + (r.gus_basis === 'calc' ? ` (${t('soil.gusCalc')})` : '')
+      : t('gus.' + r.gus_class);
+    const vals = AQ.filter(([, k]) => r[k]).map(([n, k]) => t('aq.' + n, {v: r[k]}));
+    return [
+      el('p', {}, el('strong', {text: t('soil.gusLine')}), gus, el('span', {class: 'src', text: ` (${t('soil.gusScale')})`})),
+      el('p', {}, el('strong', {text: t('soil.aqLine')}), t('aq.' + r.aquatic_class) + (vals.length ? ': ' + list(vals) : ''),
+        el('span', {class: 'src', text: ` (${t('aq.scale')})`})),
+      r.aquatic_note ? el('p', {text: F(r, 'aquatic_note')}) : null,
+      r.aquatic_source ? el('p', {class: 'src'}, `${verName(r.aquatic_verification) || r.aquatic_verification} · `, cite(r.aquatic_source, r.aquatic_source_url)) : null];
+  }
   function drawSoilTable() {
     const box = document.getElementById('soil-table');
     if (data.soil === null) return failed('soil-table');
@@ -486,7 +511,8 @@
         soilBadge(r),
         r.function ? el('span', {class: 'soil-fn'}, el('strong', {text: t('res.does')}), L.field(r, 'function')) : null,
         r.concern ? el('span', {class: 'soil-fn soil-concern'}, el('strong', {text: t('res.concern')}), L.field(r, 'concern')) : null,
-        el('span', {class: 'soil-time'}, el('strong', {text: t('soil.lasts')}), L.field(r, 'time_summary') || t('soil.notFound'))),
+        el('span', {class: 'soil-time'}, el('strong', {text: t('soil.lasts')}), L.field(r, 'time_summary') || t('soil.notFound')),
+        waterSummary(r)),
       el('p', {}, el('strong', {text: t('soil.class')}), F(r, 'persistence_class') || t('persist.unknown')),
       el('p', {}, el('strong', {text: t('soil.dt50')}), t('soil.dt50val', {lab: dt50(r, 'soil_dt50_lab_days').trim(), field: dt50(r, 'soil_dt50_field_days').trim()})),
       r.approx_time_to_97pct_gone ? el('p', {}, el('strong', {text: t('soil.97')}), F(r, 'approx_time_to_97pct_gone')) : null,
@@ -494,6 +520,7 @@
       r.accumulation_note ? el('p', {}, el('strong', {text: t('res.repeat')}), F(r, 'accumulation_note')) : null,
       r.effects_on_trees_and_following_crops ? el('p', {}, el('strong', {text: t('res.effects')}), F(r, 'effects_on_trees_and_following_crops')) : null,
       r.leaching_water_note ? el('p', {}, el('strong', {text: t('res.water')}), F(r, 'leaching_water_note')) : null,
+      ...waterDetails(r),
       r.restrictions && !/^not found/i.test(r.restrictions) ? el('p', {}, el('strong', {text: t('res.restrict')}), F(r, 'restrictions')) : null,
       el('p', {class: 'src'}, `${verName(r.verification) || r.verification} · `, cite(r.source, r.source_url, r.doi)), closer());
     /* Three groups so fertilisers and natural compounds are not read as harmful residues; synthetic regulators open first. */

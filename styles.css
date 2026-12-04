@@ -584,6 +584,11 @@ details.notice[open] > summary::after { content: "▴"; }
 .soil-fn { flex-basis: 100%; font-size: 14px; color: var(--fg); order: 3; }
 .soil-time { order: 4; color: var(--muted); }
 .soil-fn strong, .soil-time strong { font-weight: 600; color: var(--fg); }
+.soil-water { flex-basis: 100%; order: 5; font-size: 14px; color: var(--muted); }
+.soil-water strong { font-weight: 600; color: var(--fg); }
+.gus.high, .aq.high { color: var(--bad); font-weight: 600; }
+.gus.transition, .aq.moderate { color: var(--warn); }
+.gus.low, .aq.low { color: var(--brand); }
 
 /* Chart labels: a halo in the card colour so gridlines pass behind the text */
 .chart text.lbl { paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
